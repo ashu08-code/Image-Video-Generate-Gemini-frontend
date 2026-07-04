@@ -12,9 +12,11 @@ import {
   History,
   ArrowRight,
   Video,
-  Home
+  Home,
+  Film
 } from "lucide-react";
 import VideoGenerator from "./VideoGenerator.jsx";
+import LongVideoGenerator from "./LongVideoGenerator.jsx";
 
 function ImageGenerator() {
   const [mode, setMode] = useState("edit");
@@ -214,6 +216,10 @@ function ImageGenerator() {
             <Link to="/video" className="nav-link">
               <Video size={16} />
               Video Generator
+            </Link>
+            <Link to="/long-video" className="nav-link">
+              <Film size={16} />
+              Long Video
             </Link>
           </nav>
           <span className="mode-tag glass-panel" style={{ padding: "0.5rem 1rem", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
@@ -458,6 +464,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<ImageGenerator />} />
           <Route path="/video" element={<VideoGenerator />} />
+          <Route path="/long-video" element={<LongVideoGenerator />} />
         </Routes>
       </div>
     </Router>
