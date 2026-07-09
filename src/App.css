@@ -665,8 +665,14 @@ header {
   transform: scale(1.05);
 }
 
+.history-icon-btn.delete {
+  background: rgba(239, 68, 68, 0.15);
+  color: #ef4444;
+}
+
 .history-icon-btn.delete:hover {
   background: rgba(220, 38, 38, 0.8);
+  color: #fff;
 }
 
 /* Empty History State */

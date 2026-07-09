@@ -215,9 +215,36 @@ function ImageGenerator() {
     if (res.ok) { setHistory([]); setResult(null); }
   };
 
+  const handleDeleteSingle = async (imageId) => {
+    if (!window.confirm("Delete this image?")) return;
+    try {
+      const res = await fetch(`/api/history/${imageId}`, { 
+        method: "DELETE", 
+        headers: { Authorization: `Bearer ${token}` } 
+      });
+      if (res.ok) {
+        setHistory(prev => prev.filter(item => item._id !== imageId));
+        if (result?._id === imageId) setResult(null);
+      }
+    } catch (err) {
+      console.error("Delete failed:", err);
+    }
+  };
+
   const downloadImage = (url, filename = "generatekro-generation.jpg") => {
-    const a = document.createElement("a"); a.href = url; a.download = filename;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    fetch(url)
+      .then(response => response.blob())
+      .then(blob => {
+        const blobUrl = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = blobUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(blobUrl);
+      })
+      .catch(err => console.error("Download failed:", err));
   };
 
   return (
@@ -328,6 +355,7 @@ function ImageGenerator() {
                   <div className="history-actions">
                     <button className="history-icon-btn" onClick={() => { setResult(record); setPrompt(record.prompt); if (record.originalImage) { setMode("edit"); setFilePreview(record.originalImage); setFile(null); } else { setMode("generate"); setFile(null); setFilePreview(null); } }} title="Load"><ArrowRight size={15} /></button>
                     <button className="history-icon-btn" onClick={() => downloadImage(record.generatedImage, `generatekro-${record._id}.jpg`)} title="Download"><Download size={15} /></button>
+                    <button className="history-icon-btn delete" onClick={() => handleDeleteSingle(record._id)} title="Delete"><Trash2 size={15} /></button>
                   </div>
                 </div>
                 <div className="history-details">
