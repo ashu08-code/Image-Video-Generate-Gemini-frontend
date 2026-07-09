@@ -1,307 +1,191 @@
 import React, { useState, useEffect } from "react";
-import { 
-  Sparkles, 
-  Upload, 
-  Video as VideoIcon, 
-  Download, 
-  Trash2, 
-  X, 
-  RefreshCw, 
-  AlertCircle,
-  Film,
-  ArrowRight
+import {
+  Sparkles, Upload, Video as VideoIcon, Download,
+  X, RefreshCw, AlertCircle, Film, Home,
 } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { useAuth } from "./AuthContext.jsx";
+import PaymentModal from "./PaymentModal.jsx";
+import QuotaBadge from "./QuotaBadge.jsx";
+import UserMenu from "./UserMenu.jsx";
 
 export default function VideoGenerator() {
-  const [file, setFile] = useState(null);
-  const [filePreview, setFilePreview] = useState(null);
-  const [prompt, setPrompt] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState(null);
-  const [errorMessage, setErrorMessage] = useState("");
-  const [dragActive, setDragActive] = useState(false);
+  const { token, updateUser, user } = useAuth();
+  const location = useLocation();
 
-  // Handle errors auto-dismiss
+  const [file,         setFile]         = useState(null);
+  const [filePreview,  setFilePreview]  = useState(null);
+  const [prompt,       setPrompt]       = useState("");
+  const [loading,      setLoading]      = useState(false);
+  const [result,       setResult]       = useState(null);
+  const [errorMessage, setErrorMessage] = useState("");
+  const [dragActive,   setDragActive]   = useState(false);
+  const [payModal,     setPayModal]     = useState(false);
+  const [limits,       setLimits]       = useState({ freeImages: 3, freeVideos: 1 });
+
+  // Calculate remaining quota
+  const remainingVideos = user ? Math.max(0, limits.freeVideos - user.videosUsed) + (user.videoCredits || 0) : 0;
+  const canGenerate = remainingVideos > 0;
+
   useEffect(() => {
-    if (errorMessage) {
-      const timer = setTimeout(() => setErrorMessage(""), 5000);
-      return () => clearTimeout(timer);
-    }
+    // Fetch limits
+    fetch("/api/payment/settings").then(r => r.ok ? r.json() : null).then(d => { if (d) setLimits(d); }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (errorMessage) { const t = setTimeout(() => setErrorMessage(""), 6000); return () => clearTimeout(t); }
   }, [errorMessage]);
 
-  // Handle file selection
-  const handleFile = (selectedFile) => {
-    if (!selectedFile) return;
-    if (!selectedFile.type.startsWith("image/")) {
-      setErrorMessage("Please upload an image file (PNG, JPG, JPEG).");
-      return;
-    }
-    setFile(selectedFile);
+  const handleFile = (f) => {
+    if (!f) return;
+    if (!f.type.startsWith("image/")) { setErrorMessage("Please upload an image file."); return; }
+    setFile(f);
     const reader = new FileReader();
-    reader.onloadend = () => {
-      setFilePreview(reader.result);
-    };
-    reader.readAsDataURL(selectedFile);
+    reader.onloadend = () => setFilePreview(reader.result);
+    reader.readAsDataURL(f);
   };
 
-  const handleFileChange = (e) => {
-    const selectedFile = e.target.files[0];
-    handleFile(selectedFile);
-  };
-
-  // Drag and drop handlers
   const handleDrag = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (e.type === "dragenter" || e.type === "dragover") {
-      setDragActive(true);
-    } else if (e.type === "dragleave") {
-      setDragActive(false);
-    }
+    e.preventDefault(); e.stopPropagation();
+    setDragActive(e.type === "dragenter" || e.type === "dragover");
   };
-
   const handleDrop = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setDragActive(false);
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      handleFile(e.dataTransfer.files[0]);
-    }
+    e.preventDefault(); e.stopPropagation(); setDragActive(false);
+    if (e.dataTransfer.files?.[0]) handleFile(e.dataTransfer.files[0]);
   };
 
-  const removeFile = () => {
-    setFile(null);
-    setFilePreview(null);
-  };
-
-  // Form submission
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!prompt.trim()) {
-      setErrorMessage("Please enter a prompt or instruction.");
+    if (!prompt.trim()) { setErrorMessage("Please enter a prompt."); return; }
+    if (!file)          { setErrorMessage("Please upload a base photo."); return; }
+    
+    // Check quota on frontend
+    if (!canGenerate) {
+      setPayModal(true);
+      setErrorMessage("Video quota exhausted. Please purchase more credits.");
       return;
     }
-    if (!file) {
-      setErrorMessage("Please upload a base photo to modify.");
-      return;
-    }
-
-    setLoading(true);
-    setResult(null);
-
+    
+    setLoading(true); setResult(null);
     const formData = new FormData();
     formData.append("prompt", prompt);
-    formData.append("image", file);
-
+    formData.append("image",  file);
     try {
-      const res = await fetch("/api/generate-video", {
-        method: "POST",
-        body: formData,
+      const res  = await fetch("/api/generate-video", {
+        method:  "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body:    formData,
       });
-
-      let data;
-      const contentType = res.headers.get("content-type");
-      if (contentType && contentType.includes("application/json")) {
-        data = await res.json();
-      } else {
-        const text = await res.text();
-        throw new Error(text || `Server returned error with status: ${res.status}`);
+      const data = await res.json();
+      if (res.status === 402) { 
+        setPayModal(true); 
+        setErrorMessage(data.error || "Video quota exhausted. Please purchase more credits.");
+        return; 
       }
-
-      if (!res.ok) {
-        throw new Error(data.error || "Video generation failed.");
-      }
-
+      if (!res.ok) throw new Error(data.error || "Video generation failed.");
       setResult(data.record);
+      if (data.user) updateUser(data.user);
     } catch (err) {
-      setErrorMessage(err.message || "An unexpected error occurred.");
+      setErrorMessage(err.message);
     } finally {
       setLoading(false);
     }
   };
 
-  // Download video helper
-  const downloadVideo = (base64Data, filename = "aura-video.mp4") => {
-    const link = document.createElement("a");
-    link.href = base64Data;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+  const downloadVideo = (url, filename = "generatekro-video.mp4") => {
+    const a = document.createElement("a"); a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
   };
 
   return (
     <div className="app-container">
-      {/* Toast Notification for Errors */}
-      {errorMessage && (
-        <div className="status-toast">
-          <AlertCircle size={20} />
-          <span>{errorMessage}</span>
-        </div>
-      )}
+      {errorMessage && <div className="status-toast"><AlertCircle size={20} /><span>{errorMessage}</span></div>}
+      {payModal && <PaymentModal defaultPack="video_pack" onClose={() => setPayModal(false)} />}
 
-      {/* Header */}
       <header>
         <div className="brand-section">
-          <h1 className="brand-title">
-            <Sparkles className="spinner" size={28} style={{ color: "#8b5cf6" }} />
-            AURA
-          </h1>
+          <h1 className="brand-title"><Sparkles className="spinner" size={28} style={{ color: "#8b5cf6" }} />GenerateKro</h1>
           <span className="brand-subtitle">Image to Video AI Studio</span>
         </div>
         <div className="header-actions">
-          <span className="mode-tag glass-panel" style={{ padding: "0.5rem 1rem", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
-            <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#10b981", display: "inline-block" }}></span>
-            Video Generation Mode
-          </span>
+          <nav className="nav-links">
+            <Link to="/studio"     className={`nav-link ${location.pathname === "/studio"      ? "active" : ""}`}><Home  size={16} />Image Generator</Link>
+            <Link to="/video"      className={`nav-link ${location.pathname === "/video"      ? "active" : ""}`}><VideoIcon size={16} />Video Generator</Link>
+            <Link to="/long-video" className={`nav-link ${location.pathname === "/long-video" ? "active" : ""}`}><Film  size={16} />Long Video</Link>
+          </nav>
+          <QuotaBadge onBuyClick={() => setPayModal(true)} />
+          <UserMenu onBuyClick={() => setPayModal(true)} />
         </div>
       </header>
 
-      {/* Main Workspace */}
       <div className="workspace-grid">
-        
-        {/* Left: Controls Panel */}
         <section className="control-panel glass-panel">
-          <h2 className="section-title">
-            <Film size={20} style={{ color: "#8b5cf6" }} /> Video Studio Controls
-          </h2>
-
+          <h2 className="section-title"><Film size={20} style={{ color: "#8b5cf6" }} /> Video Studio Controls</h2>
           <form onSubmit={handleSubmit}>
-            {/* File Uploader */}
             <div className="form-group upload-container">
               <label className="form-label">Base Image for Video</label>
               {!filePreview ? (
-                <div
-                  className={`dropzone ${dragActive ? "active" : ""}`}
-                  onDragEnter={handleDrag}
-                  onDragOver={handleDrag}
-                  onDragLeave={handleDrag}
-                  onDrop={handleDrop}
-                  onClick={() => document.getElementById("file-upload").click()}
-                >
-                  <input
-                    id="file-upload"
-                    type="file"
-                    style={{ display: "none" }}
-                    onChange={handleFileChange}
-                    accept="image/*"
-                  />
+                <div className={`dropzone ${dragActive ? "active" : ""}`} onDragEnter={handleDrag} onDragOver={handleDrag} onDragLeave={handleDrag} onDrop={handleDrop} onClick={() => document.getElementById("vg-file-upload").click()}>
+                  <input id="vg-file-upload" type="file" style={{ display: "none" }} onChange={(e) => handleFile(e.target.files[0])} accept="image/*" />
                   <Upload className="upload-icon" size={32} />
-                  <div>
-                    <p>Drag and drop or click to upload</p>
-                    <span>Supports PNG, JPG, JPEG (max 10MB)</span>
-                  </div>
+                  <div><p>Drag and drop or click to upload</p><span>PNG, JPG, JPEG (max 10MB)</span></div>
                 </div>
               ) : (
                 <div className="uploaded-preview-card">
-                  <img src={filePreview} alt="Base upload preview" />
-                  <button type="button" className="remove-upload-btn" onClick={removeFile}>
-                    <X size={16} />
-                  </button>
+                  <img src={filePreview} alt="preview" />
+                  <button type="button" className="remove-upload-btn" onClick={() => { setFile(null); setFilePreview(null); }}><X size={16} /></button>
                 </div>
               )}
             </div>
-
-            {/* Prompt Instructions Input */}
             <div className="form-group">
               <label className="form-label">Video Motion Instructions</label>
-              <div className="textarea-wrapper">
-                <textarea
-                  className="text-input"
-                  placeholder="Describe the video motion: e.g. 'Make the person walk slowly towards the camera with a gentle smile, camera zooms in gradually, soft lighting changes from warm to cool tones'"
-                  value={prompt}
-                  onChange={(e) => setPrompt(e.target.value)}
-                  maxLength={5000}
-                />
-              </div>
+              <textarea className="text-input" placeholder="e.g. 'Make the person walk slowly towards the camera with a gentle smile…'" value={prompt} onChange={(e) => setPrompt(e.target.value)} maxLength={5000} />
             </div>
-
-            {/* Submit Button */}
-            <button type="submit" className="generate-btn" disabled={loading}>
-              {loading ? (
-                <>
-                  <RefreshCw className="spinner" size={20} />
-                  Generating Video...
-                </>
-              ) : (
-                <>
-                  <VideoIcon size={20} />
-                  Generate Video
-                </>
-              )}
+            <button type="submit" className="generate-btn" disabled={loading || !canGenerate}>
+              {loading ? <><RefreshCw className="spinner" size={20} />Generating Video…</> : !canGenerate ? <>⚠️ Quota Exhausted - Buy Credits</> : <><VideoIcon size={20} />Generate Video</>}
             </button>
+            {!canGenerate && (
+              <div style={{ marginTop: "0.75rem", padding: "0.75rem", background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.25)", borderRadius: "10px", fontSize: "0.85rem", color: "#ef4444", textAlign: "center" }}>
+                🚫 You've used all your video credits. <button onClick={() => setPayModal(true)} style={{ background: "none", border: "none", color: "var(--accent-purple)", textDecoration: "underline", cursor: "pointer", fontWeight: 600 }}>Buy more credits</button> to continue.
+              </div>
+            )}
           </form>
         </section>
 
-        {/* Right: Live Preview Studio */}
         <section className="preview-studio glass-panel">
-          
-          {/* Default / Idle State */}
           {!loading && !result && (
             <div className="studio-placeholder">
               <VideoIcon className="sparkle-icon-large" />
               <div>
-                <h3 style={{ fontFamily: "var(--font-display)", fontSize: "1.2rem", fontWeight: 600, marginBottom: "0.25rem" }}>
-                  AURA Video Output
-                </h3>
-                <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", maxWidth: "320px", margin: "0 auto" }}>
-                  Upload an image and describe the desired motion. Your AI-generated video will appear here.
-                </p>
+                <h3 style={{ fontFamily: "var(--font-display)", fontSize: "1.2rem", fontWeight: 600, marginBottom: "0.25rem" }}>GenerateKro Video Output</h3>
+                <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", maxWidth: "320px", margin: "0 auto" }}>Upload an image and describe the desired motion.</p>
               </div>
             </div>
           )}
-
-          {/* Loading / Generating State */}
-          {loading && (
-            <div className="loading-skeleton">
-              <div className="skeleton-media"></div>
-              <div className="skeleton-text"></div>
-              <div className="skeleton-text short"></div>
-            </div>
-          )}
-
-          {/* Generated Result State */}
+          {loading && <div className="loading-skeleton"><div className="skeleton-media" /><div className="skeleton-text" /><div className="skeleton-text short" /></div>}
           {!loading && result && (
             <div className="result-container">
               <div className="comparison-layout split">
-                
-                {/* Original Image Frame */}
                 <div className="media-card">
                   <span className="media-tag">Original Image</span>
-                  <div className="image-frame">
-                    <img src={result.originalImage} alt="Original uploaded file" />
-                  </div>
+                  <div className="image-frame"><img src={result.originalImage} alt="Original" /></div>
                 </div>
-
-                {/* Generated Video Frame */}
                 <div className="media-card">
                   <span className="media-tag">Generated Video</span>
-                  <div className="image-frame" style={{ border: "1px solid rgba(139, 92, 246, 0.3)", boxShadow: "0 0 25px rgba(139, 92, 246, 0.15)" }}>
+                  <div className="image-frame" style={{ border: "1px solid rgba(139,92,246,0.3)", boxShadow: "0 0 25px rgba(139,92,246,0.15)" }}>
                     <video controls autoPlay loop style={{ width: "100%", height: "100%", objectFit: "contain" }}>
                       <source src={result.generatedVideo} type="video/mp4" />
-                      Your browser does not support the video tag.
                     </video>
                   </div>
                 </div>
               </div>
-
-              {/* Refined Prompts Info Box */}
               <div className="refined-prompt-box">
-                <h4>
-                  <Sparkles size={14} /> AI Video Prompt Enhancement
-                </h4>
+                <h4><Sparkles size={14} /> AI Video Prompt Enhancement</h4>
                 <p>{result.refinedPrompt}</p>
               </div>
-
-              {/* Action Buttons */}
               <div className="result-actions">
-                <button
-                  type="button"
-                  className="action-btn"
-                  onClick={() => downloadVideo(result.generatedVideo, `aura-video-${Date.now()}.mp4`)}
-                >
-                  <Download size={18} />
-                  Download Video
+                <button type="button" className="action-btn" onClick={() => downloadVideo(result.generatedVideo, `generatekro-video-${Date.now()}.mp4`)}>
+                  <Download size={18} />Download Video
                 </button>
               </div>
             </div>

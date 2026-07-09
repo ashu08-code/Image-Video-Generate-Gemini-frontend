@@ -1,25 +1,15 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
-  Sparkles,
-  Film,
-  Download,
-  RefreshCw,
-  AlertCircle,
-  ChevronDown,
-  ChevronRight,
-  Clock,
-  CheckCircle,
-  XCircle,
-  Play,
-  History,
-  Trash2,
-  Clapperboard,
-  Layers,
-  Mic,
-  MicOff,
-  Volume2,
-  User,
+  Sparkles, Film, Download, RefreshCw, AlertCircle,
+  ChevronDown, ChevronRight, Clock, CheckCircle, XCircle,
+  Play, History, Trash2, Clapperboard, Layers, Mic, MicOff,
+  Volume2, User, Home, Video,
 } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { useAuth } from "./AuthContext.jsx";
+import PaymentModal from "./PaymentModal.jsx";
+import QuotaBadge from "./QuotaBadge.jsx";
+import UserMenu from "./UserMenu.jsx";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -218,6 +208,9 @@ function VoiceToggleCard({ withVoice, voiceGender, onToggle, onGenderChange, dis
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function LongVideoGenerator() {
+  const { token, updateUser, user } = useAuth();
+  const location = useLocation();
+
   const [prompt, setPrompt]               = useState("");
   const [duration, setDuration]           = useState(15);
   const [withVoice, setWithVoice]         = useState(false);
@@ -231,17 +224,29 @@ export default function LongVideoGenerator() {
   const [errorMsg, setErrorMsg]           = useState("");
   const [history, setHistory]             = useState([]);
   const [toast, setToast]                 = useState("");
+  const [payModal, setPayModal]           = useState(false);
+  const [limits, setLimits]               = useState({ freeImages: 3, freeVideos: 1 });
   const videoRef = useRef(null);
+
+  // Calculate remaining quota
+  const remainingVideos = user ? Math.max(0, limits.freeVideos - user.videosUsed) + (user.videoCredits || 0) : 0;
+  const canGenerate = remainingVideos > 0;
 
   // ── History ─────────────────────────────────────────────────────────────────
   const fetchHistory = useCallback(async () => {
     try {
-      const res = await fetch("/api/long-video/history");
+      const res = await fetch("/api/long-video/history", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
       if (res.ok) setHistory(await res.json());
     } catch (_) {}
-  }, []);
+  }, [token]);
 
-  useEffect(() => { fetchHistory(); }, [fetchHistory]);
+  useEffect(() => { 
+    fetchHistory(); 
+    // Fetch limits
+    fetch("/api/payment/settings").then(r => r.ok ? r.json() : null).then(d => { if (d) setLimits(d); }).catch(() => {});
+  }, [fetchHistory]);
 
   // ── Toast auto-dismiss ───────────────────────────────────────────────────────
   useEffect(() => {
@@ -263,6 +268,13 @@ export default function LongVideoGenerator() {
     e.preventDefault();
     if (!prompt.trim()) { setToast("Please enter a story prompt."); return; }
 
+    // Check quota on frontend
+    if (!canGenerate) {
+      setPayModal(true);
+      setToast("Video quota exhausted. Please purchase more credits.");
+      return;
+    }
+
     setStatus("running");
     setProgress(0);
     setCurrentMessage("Starting generation…");
@@ -276,7 +288,10 @@ export default function LongVideoGenerator() {
     try {
       const res = await fetch("/api/long-video/generate", {
         method:  "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({
           prompt:          prompt.trim(),
           durationSeconds: duration,
@@ -284,6 +299,14 @@ export default function LongVideoGenerator() {
           voiceGender,
         }),
       });
+
+      if (res.status === 402) {
+        setStatus("idle");
+        setPayModal(true);
+        setToast("Video quota exhausted. Please purchase more credits.");
+        addLog("Quota exhausted. Purchase video credits to continue.", "error");
+        return;
+      }
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({ error: "Unknown error" }));
@@ -331,6 +354,11 @@ export default function LongVideoGenerator() {
               "success"
             );
             setStatus("done");
+            // Refresh user quota after video consumed
+            try {
+              const meRes = await fetch("/api/auth/me", { headers: { Authorization: `Bearer ${token}` } });
+              if (meRes.ok) { const d = await meRes.json(); updateUser(d.user); }
+            } catch (_) {}
             fetchHistory();
           } else if (event.type === "error") {
             throw new Error(event.message);
@@ -349,7 +377,7 @@ export default function LongVideoGenerator() {
   const handleDownload = (videoPath) => {
     const a = document.createElement("a");
     a.href     = videoPath;
-    a.download = `aura-long-video-${Date.now()}.mp4`;
+    a.download = `generatekro-long-video-${Date.now()}.mp4`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -359,7 +387,10 @@ export default function LongVideoGenerator() {
   const handleClearHistory = async () => {
     if (!window.confirm("Clear all long video history?")) return;
     try {
-      await fetch("/api/long-video/history", { method: "DELETE" });
+      await fetch("/api/long-video/history", {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
       setHistory([]);
     } catch (_) { setToast("Failed to clear history."); }
   };
@@ -378,23 +409,25 @@ export default function LongVideoGenerator() {
         </div>
       )}
 
+      {payModal && <PaymentModal defaultPack="video_pack" onClose={() => setPayModal(false)} />}
+
       {/* ── Header ──────────────────────────────────────────────────────────── */}
       <header>
         <div className="brand-section">
           <h1 className="brand-title">
             <Sparkles className="spinner" size={28} style={{ color: "#8b5cf6" }} />
-            AURA
+            GenerateKro
           </h1>
           <span className="brand-subtitle">Long Video AI Studio</span>
         </div>
         <div className="header-actions">
-          <span
-            className="mode-tag glass-panel"
-            style={{ padding: "0.5rem 1rem", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: "0.5rem" }}
-          >
-            <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#10b981", display: "inline-block" }} />
-            Veo 2.0 · Story Mode{withVoice ? " · Voice ON" : ""}
-          </span>
+          <nav className="nav-links">
+            <Link to="/"           className={`nav-link ${location.pathname === "/"           ? "active" : ""}`}><Home      size={16} />Image Generator</Link>
+            <Link to="/video"      className={`nav-link ${location.pathname === "/video"      ? "active" : ""}`}><Video     size={16} />Video Generator</Link>
+            <Link to="/long-video" className={`nav-link ${location.pathname === "/long-video" ? "active" : ""}`}><Film      size={16} />Long Video</Link>
+          </nav>
+          <QuotaBadge onBuyClick={() => setPayModal(true)} />
+          <UserMenu   onBuyClick={() => setPayModal(true)} />
         </div>
       </header>
 
@@ -462,9 +495,11 @@ export default function LongVideoGenerator() {
               </div>
 
               {/* Generate button */}
-              <button type="submit" className="generate-btn" disabled={isRunning}>
+              <button type="submit" className="generate-btn" disabled={isRunning || !canGenerate}>
                 {isRunning ? (
                   <><RefreshCw className="spinner" size={20} /> Generating…</>
+                ) : !canGenerate ? (
+                  <>⚠️ Quota Exhausted - Buy Credits</>
                 ) : (
                   <>
                     {withVoice ? <Mic size={20} /> : <Film size={20} />}
@@ -472,6 +507,12 @@ export default function LongVideoGenerator() {
                   </>
                 )}
               </button>
+
+              {!canGenerate && !isRunning && (
+                <div style={{ marginTop: "0.75rem", padding: "0.75rem", background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.25)", borderRadius: "10px", fontSize: "0.85rem", color: "#ef4444", textAlign: "center" }}>
+                  🚫 You've used all your video credits. <button onClick={() => setPayModal(true)} style={{ background: "none", border: "none", color: "var(--accent-purple)", textDecoration: "underline", cursor: "pointer", fontWeight: 600 }}>Buy more credits</button> to continue.
+                </div>
+              )}
 
               {isRunning && (
                 <button
@@ -530,7 +571,7 @@ export default function LongVideoGenerator() {
               <Film className="sparkle-icon-large" />
               <div>
                 <h3 style={{ fontFamily: "var(--font-display)", fontSize: "1.2rem", fontWeight: 600, marginBottom: "0.25rem" }}>
-                  AURA Long Video Output
+                  GenerateKro Long Video Output
                 </h3>
                 <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", maxWidth: 340, margin: "0 auto" }}>
                   Enter a prompt, pick a duration, optionally enable AI voice narration, then generate your full cinematic video.
