@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from "react";
 import { Image as ImageIcon, Film, CreditCard } from "lucide-react";
 import { useAuth } from "./AuthContext.jsx";
+import getApiUrl from "./utils/api.js";
 
 export default function QuotaBadge({ onBuyClick }) {
   const { user } = useAuth();
   const [limits, setLimits] = useState({ freeImages: 3, freeVideos: 1 });
 
   useEffect(() => {
-    fetch("/api/payment/settings")
+    fetch(getApiUrl("api/payment/settings"))
       .then(r => r.ok ? r.json() : null)
       .then(d => { if (d) setLimits(d); })
       .catch(() => {});

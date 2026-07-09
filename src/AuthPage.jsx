@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Sparkles, Mail, Lock, User, Phone, AlertCircle, Eye, EyeOff, Image as ImageIcon, Film, Video } from "lucide-react";
 import { useAuth } from "./AuthContext.jsx";
+import getApiUrl from "./utils/api.js";
 
 export default function AuthPage() {
   const { login } = useAuth();
@@ -19,9 +20,9 @@ export default function AuthPage() {
     e.preventDefault(); setError(""); setLoading(true);
     try {
       // Use regular login/signup for all users (including admin)
-      const endpoint = tab === "login" ? "/api/auth/login" : "/api/auth/register";
+      const endpoint = tab === "login" ? "api/auth/login" : "api/auth/register";
       const body     = tab === "login" ? { email, password } : { name, email, password, phone: phone || undefined };
-      const res      = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const res      = await fetch(getApiUrl(endpoint), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data     = await res.json();
       if (!res.ok) throw new Error(data.error || "Authentication failed.");
       
@@ -165,9 +166,9 @@ export default function AuthPage() {
           {/* Admin note */}
           {tab === "login" && (
             <div className="auth-admin-note">
-              <span style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>
+              {/* <span style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>
                 Admin? Use admin credentials to sign in
-              </span>
+              </span> */}
             </div>
           )}
 

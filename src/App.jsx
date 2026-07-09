@@ -12,6 +12,7 @@ import PaymentModal from "./PaymentModal.jsx";
 import AdminPage from "./AdminPage.jsx";
 import HomePage from "./HomePage.jsx";
 import { AuthProvider, useAuth } from "./AuthContext.jsx";
+import getApiUrl from "./utils/api.js";
 
 // ─── Quota Badge ──────────────────────────────────────────────────────────────
 function QuotaBadge({ onBuyClick }) {
@@ -19,7 +20,7 @@ function QuotaBadge({ onBuyClick }) {
   const [limits, setLimits] = useState({ freeImages: 3, freeVideos: 1 });
 
   useEffect(() => {
-    fetch("/api/payment/settings").then(r => r.ok ? r.json() : null).then(d => { if (d) setLimits(d); }).catch(() => {});
+    fetch(getApiUrl("api/payment/settings")).then(r => r.ok ? r.json() : null).then(d => { if (d) setLimits(d); }).catch(() => {});
   }, []);
 
   if (!user) return null;
@@ -138,7 +139,7 @@ function ImageGenerator() {
 
   const fetchHistory = async () => {
     try {
-      const res = await fetch("/api/history", { headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch(getApiUrl("api/history"), { headers: { Authorization: `Bearer ${token}` } });
       if (res.ok) setHistory(await res.json());
     } catch (err) { console.error(err); }
   };
@@ -146,7 +147,7 @@ function ImageGenerator() {
   useEffect(() => { 
     fetchHistory(); 
     // Fetch limits
-    fetch("/api/payment/settings").then(r => r.ok ? r.json() : null).then(d => { if (d) setLimits(d); }).catch(() => {});
+    fetch(getApiUrl("api/payment/settings")).then(r => r.ok ? r.json() : null).then(d => { if (d) setLimits(d); }).catch(() => {});
   }, []); // eslint-disable-line
   useEffect(() => {
     if (errorMessage) { const t = setTimeout(() => setErrorMessage(""), 6000); return () => clearTimeout(t); }
@@ -187,7 +188,7 @@ function ImageGenerator() {
     formData.append("prompt", prompt);
     if (mode === "edit" && file) formData.append("image", file);
     try {
-      const res  = await fetch("/api/generate", {
+      const res  = await fetch(getApiUrl("api/generate"), {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
         body: formData,
@@ -211,14 +212,14 @@ function ImageGenerator() {
 
   const handleClearHistory = async () => {
     if (!window.confirm("Clear entire history?")) return;
-    const res = await fetch("/api/history", { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+    const res = await fetch(getApiUrl("api/history"), { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
     if (res.ok) { setHistory([]); setResult(null); }
   };
 
   const handleDeleteSingle = async (imageId) => {
     if (!window.confirm("Delete this image?")) return;
     try {
-      const res = await fetch(`/api/history/${imageId}`, { 
+      const res = await fetch(getApiUrl(`api/history/${imageId}`), { 
         method: "DELETE", 
         headers: { Authorization: `Bearer ${token}` } 
       });

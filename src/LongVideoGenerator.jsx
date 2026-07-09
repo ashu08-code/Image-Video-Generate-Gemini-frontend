@@ -10,6 +10,7 @@ import { useAuth } from "./AuthContext.jsx";
 import PaymentModal from "./PaymentModal.jsx";
 import QuotaBadge from "./QuotaBadge.jsx";
 import UserMenu from "./UserMenu.jsx";
+import getApiUrl from "./utils/api.js";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -235,7 +236,7 @@ export default function LongVideoGenerator() {
   // ── History ─────────────────────────────────────────────────────────────────
   const fetchHistory = useCallback(async () => {
     try {
-      const res = await fetch("/api/long-video/history", {
+      const res = await fetch(getApiUrl("api/long-video/history"), {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) setHistory(await res.json());
@@ -245,7 +246,7 @@ export default function LongVideoGenerator() {
   useEffect(() => { 
     fetchHistory(); 
     // Fetch limits
-    fetch("/api/payment/settings").then(r => r.ok ? r.json() : null).then(d => { if (d) setLimits(d); }).catch(() => {});
+    fetch(getApiUrl("api/payment/settings")).then(r => r.ok ? r.json() : null).then(d => { if (d) setLimits(d); }).catch(() => {});
   }, [fetchHistory]);
 
   // ── Toast auto-dismiss ───────────────────────────────────────────────────────
@@ -286,7 +287,7 @@ export default function LongVideoGenerator() {
     addLog(`Generation started${withVoice ? ` with ${voiceGender.toLowerCase()} voice narration` : " (silent)"}`, "info");
 
     try {
-      const res = await fetch("/api/long-video/generate", {
+      const res = await fetch(getApiUrl("api/long-video/generate"), {
         method:  "POST",
         headers: {
           "Content-Type": "application/json",
@@ -356,7 +357,7 @@ export default function LongVideoGenerator() {
             setStatus("done");
             // Refresh user quota after video consumed
             try {
-              const meRes = await fetch("/api/auth/me", { headers: { Authorization: `Bearer ${token}` } });
+              const meRes = await fetch(getApiUrl("api/auth/me"), { headers: { Authorization: `Bearer ${token}` } });
               if (meRes.ok) { const d = await meRes.json(); updateUser(d.user); }
             } catch (_) {}
             fetchHistory();
@@ -387,7 +388,7 @@ export default function LongVideoGenerator() {
   const handleClearHistory = async () => {
     if (!window.confirm("Clear all long video history?")) return;
     try {
-      await fetch("/api/long-video/history", {
+      await fetch(getApiUrl("api/long-video/history"), {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` },
       });

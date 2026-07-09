@@ -1,14 +1,21 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 
 // https://vitejs.dev/config/
-export default defineConfig({
-  plugins: [react()],
-  server: {
-    port: 3000,
-    proxy: {
-      "/api": "https://image-video-generate-gemini-backend-two.vercel.app/",
-      "/uploads": "https://image-video-generate-gemini-backend-two.vercel.app/",
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '');
+  
+  return {
+    plugins: [react()],
+    server: {
+      port: 3000,
+      // Only use proxy in development when VITE_API_URL is not set
+      proxy: !env.VITE_API_URL ? {
+        "/api": {
+          target: "http://localhost:5001",
+          changeOrigin: true,
+        },
+      } : undefined,
     },
-  },
+  };
 });

@@ -6,6 +6,7 @@ import {
   Settings, LogOut, AlertCircle, CheckCircle, RefreshCw, Eye,
   BarChart2, X,
 } from "lucide-react";
+import getApiUrl from "./utils/api.js";
 
 const adminHeaders = (token) => ({
   Authorization: `Bearer ${token}`,
@@ -33,7 +34,7 @@ function ContentModal({ userId, userName, token, onClose, onDeleted }) {
   const [deleting, setDeleting] = useState(null);
 
   useEffect(() => {
-    fetch(`/api/admin/user/${userId}/content`, { headers: adminHeaders(token) })
+    fetch(getApiUrl(`api/admin/user/${userId}/content`), { headers: adminHeaders(token) })
       .then(r => r.json()).then(setData).finally(() => setLoading(false));
   }, [userId, token]);
 
@@ -41,7 +42,7 @@ function ContentModal({ userId, userName, token, onClose, onDeleted }) {
     if (!window.confirm("Delete this item and remove from Cloudinary?")) return;
     setDeleting(id);
     try {
-      const res = await fetch(`/api/admin/content/${type}/${id}`, { method: "DELETE", headers: adminHeaders(token) });
+      const res = await fetch(getApiUrl(`api/admin/content/${type}/${id}`), { method: "DELETE", headers: adminHeaders(token) });
       if (!res.ok) throw new Error("Delete failed");
       setData(prev => ({
         ...prev,
@@ -157,7 +158,7 @@ function SettingsPanel({ settings, token, onSaved }) {
   const handleSave = async () => {
     setSaving(true); setSuccess(false);
     try {
-      const res = await fetch("/api/admin/settings", {
+      const res = await fetch(getApiUrl("api/admin/settings"), {
         method: "PUT", headers: adminHeaders(token), body: JSON.stringify(form),
       });
       if (!res.ok) throw new Error("Save failed");
@@ -232,9 +233,9 @@ export default function AdminPage() {
     setLoading(true);
     try {
       const [sRes, uRes, stRes] = await Promise.all([
-        fetch("/api/admin/settings", { headers: adminHeaders(token) }),
-        fetch("/api/admin/users",    { headers: adminHeaders(token) }),
-        fetch("/api/admin/stats",    { headers: adminHeaders(token) }),
+        fetch(getApiUrl("api/admin/settings"), { headers: adminHeaders(token) }),
+        fetch(getApiUrl("api/admin/users"),    { headers: adminHeaders(token) }),
+        fetch(getApiUrl("api/admin/stats"),    { headers: adminHeaders(token) }),
       ]);
       if (sRes.ok)  setSettings(await sRes.json());
       if (uRes.ok)  setUsers(await uRes.json());
@@ -253,7 +254,7 @@ export default function AdminPage() {
     if (!window.confirm(`Delete user "${userName}" and ALL their content from Cloudinary + DB?`)) return;
     setDeleting(userId);
     try {
-      const res = await fetch(`/api/admin/user/${userId}`, { method: "DELETE", headers: adminHeaders(token) });
+      const res = await fetch(getApiUrl(`api/admin/user/${userId}`), { method: "DELETE", headers: adminHeaders(token) });
       if (!res.ok) throw new Error("Delete failed");
       setUsers(prev => prev.filter(u => u._id !== userId));
       showToast(`User "${userName}" deleted successfully.`);

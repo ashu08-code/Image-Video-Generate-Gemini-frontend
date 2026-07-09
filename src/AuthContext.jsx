@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import getApiUrl from "./utils/api.js";
 
 const AuthContext = createContext(null);
 
@@ -11,7 +12,7 @@ export function AuthProvider({ children }) {
   const refreshUser = useCallback(async (t = token) => {
     if (!t) { setLoading(false); return; }
     try {
-      const res  = await fetch("/api/auth/me", { headers: { Authorization: `Bearer ${t}` } });
+      const res  = await fetch(getApiUrl("api/auth/me"), { headers: { Authorization: `Bearer ${t}` } });
       if (!res.ok) throw new Error("unauthorized");
       const data = await res.json();
       setUser(data.user);

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { X, Sparkles, Image as ImageIcon, Film, CheckCircle } from "lucide-react";
 import { useAuth } from "./AuthContext.jsx";
+import getApiUrl from "./utils/api.js";
 
 const PACKS = {
   image_pack: {
@@ -42,7 +43,7 @@ export default function PaymentModal({ onClose, defaultPack }) {
     setError("");
     try {
       // 1. Create order on backend
-      const orderRes  = await fetch("/api/payment/create-order", {
+      const orderRes  = await fetch(getApiUrl("api/payment/create-order"), {
         method:  "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body:    JSON.stringify({ packType: selected }),
@@ -63,7 +64,7 @@ export default function PaymentModal({ onClose, defaultPack }) {
           handler: async (response) => {
             try {
               // 3. Verify payment on backend
-              const verifyRes  = await fetch("/api/payment/verify", {
+              const verifyRes  = await fetch(getApiUrl("api/payment/verify"), {
                 method:  "POST",
                 headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
                 body:    JSON.stringify({ ...response, packType: selected }),

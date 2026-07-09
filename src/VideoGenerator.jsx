@@ -8,6 +8,7 @@ import { useAuth } from "./AuthContext.jsx";
 import PaymentModal from "./PaymentModal.jsx";
 import QuotaBadge from "./QuotaBadge.jsx";
 import UserMenu from "./UserMenu.jsx";
+import getApiUrl from "./utils/api.js";
 
 export default function VideoGenerator() {
   const { token, updateUser, user } = useAuth();
@@ -29,7 +30,7 @@ export default function VideoGenerator() {
 
   useEffect(() => {
     // Fetch limits
-    fetch("/api/payment/settings").then(r => r.ok ? r.json() : null).then(d => { if (d) setLimits(d); }).catch(() => {});
+    fetch(getApiUrl("api/payment/settings")).then(r => r.ok ? r.json() : null).then(d => { if (d) setLimits(d); }).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -71,7 +72,7 @@ export default function VideoGenerator() {
     formData.append("prompt", prompt);
     formData.append("image",  file);
     try {
-      const res  = await fetch("/api/generate-video", {
+      const res  = await fetch(getApiUrl("api/generate-video"), {
         method:  "POST",
         headers: { Authorization: `Bearer ${token}` },
         body:    formData,
