@@ -4,7 +4,7 @@ import { useAuth } from "./AuthContext.jsx";
 import {
   Sparkles, Users, Image as ImageIcon, Film, Video, Trash2,
   Settings, LogOut, AlertCircle, CheckCircle, RefreshCw, Eye,
-  BarChart2, X,
+  BarChart2, X, MessageSquare, Send, Clock,
 } from "lucide-react";
 import getApiUrl from "./utils/api.js";
 
@@ -213,11 +213,14 @@ export default function AdminPage() {
   const [stats,     setStats]     = useState(null);
   const [users,     setUsers]     = useState([]);
   const [settings,  setSettings]  = useState(null);
+  const [suggestions, setSuggestions] = useState([]);
   const [loading,   setLoading]   = useState(false);
   const [activeTab, setActiveTab] = useState("users");
   const [viewUser,  setViewUser]  = useState(null);
   const [deleting,  setDeleting]  = useState(null);
   const [toast,     setToast]     = useState("");
+  const [responding, setResponding] = useState(null);
+  const [responseText, setResponseText] = useState("");
 
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(""), 3500); };
 
@@ -232,14 +235,16 @@ export default function AdminPage() {
     if (!token) return;
     setLoading(true);
     try {
-      const [sRes, uRes, stRes] = await Promise.all([
+      const [sRes, uRes, stRes, sugRes] = await Promise.all([
         fetch(getApiUrl("api/admin/settings"), { headers: adminHeaders(token) }),
         fetch(getApiUrl("api/admin/users"),    { headers: adminHeaders(token) }),
         fetch(getApiUrl("api/admin/stats"),    { headers: adminHeaders(token) }),
+        fetch(getApiUrl("api/admin/suggestions"), { headers: adminHeaders(token) }),
       ]);
       if (sRes.ok)  setSettings(await sRes.json());
       if (uRes.ok)  setUsers(await uRes.json());
       if (stRes.ok) setStats(await stRes.json());
+      if (sugRes.ok) setSuggestions(await sugRes.json());
     } finally { setLoading(false); }
   }, [token]);
 

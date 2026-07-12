@@ -10,7 +10,7 @@ import QuotaBadge from "./QuotaBadge.jsx";
 import UserMenu from "./UserMenu.jsx";
 import getApiUrl from "./utils/api.js";
 
-export default function VideoGenerator() {
+export default function VideoGenerator({ onBuyClick, onSuggestionClick }) {
   const { token, updateUser, user } = useAuth();
   const location = useLocation();
 
@@ -114,8 +114,8 @@ export default function VideoGenerator() {
             <Link to="/video"      className={`nav-link ${location.pathname === "/video"      ? "active" : ""}`}><VideoIcon size={16} />Video Generator</Link>
             <Link to="/long-video" className={`nav-link ${location.pathname === "/long-video" ? "active" : ""}`}><Film  size={16} />Long Video</Link>
           </nav>
-          <QuotaBadge onBuyClick={() => setPayModal(true)} />
-          <UserMenu onBuyClick={() => setPayModal(true)} />
+          <QuotaBadge onBuyClick={onBuyClick || (() => setPayModal(true))} />
+          <UserMenu onBuyClick={onBuyClick || (() => setPayModal(true))} onSuggestionClick={onSuggestionClick} />
         </div>
       </header>
 

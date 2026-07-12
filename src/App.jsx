@@ -3,7 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Link, useLocation } from "react
 import {
   Sparkles, Upload, Image as ImageIcon, Download, Trash2, X,
   RefreshCw, AlertCircle, History, ArrowRight, Video, Home, Film,
-  LogOut, User, CreditCard, ChevronDown,
+  LogOut, User, CreditCard, ChevronDown, MessageSquare,
 } from "lucide-react";
 import VideoGenerator from "./VideoGenerator.jsx";
 import LongVideoGenerator from "./LongVideoGenerator.jsx";
@@ -11,6 +11,7 @@ import AuthPage from "./AuthPage.jsx";
 import PaymentModal from "./PaymentModal.jsx";
 import AdminPage from "./AdminPage.jsx";
 import HomePage from "./HomePage.jsx";
+import SuggestionForm from "./SuggestionForm.jsx";
 import { AuthProvider, useAuth } from "./AuthContext.jsx";
 import getApiUrl from "./utils/api.js";
 
@@ -47,7 +48,7 @@ function QuotaBadge({ onBuyClick }) {
 }
 
 // ─── User Menu ────────────────────────────────────────────────────────────────
-function UserMenu({ onBuyClick }) {
+function UserMenu({ onBuyClick, onSuggestionClick }) {
   const { user, logout } = useAuth();
   const [open, setOpen]  = useState(false);
   if (!user) return null;
@@ -74,6 +75,9 @@ function UserMenu({ onBuyClick }) {
               <span><ImageIcon size={12} /> {user.imageCredits} image credits</span>
               <span><Film size={12} /> {user.videoCredits} video credits</span>
             </div>
+            <button className="user-menu-item" onClick={() => { setOpen(false); onSuggestionClick(); }}>
+              <MessageSquare size={14} /> Suggestion/Query
+            </button>
             <button className="user-menu-item" onClick={() => { setOpen(false); onBuyClick(); }}>
               <CreditCard size={14} /> Buy Credits
             </button>
@@ -88,7 +92,7 @@ function UserMenu({ onBuyClick }) {
 }
 
 // ─── Shared Nav Header ────────────────────────────────────────────────────────
-function AppHeader({ subtitle, modelTag, onBuyClick }) {
+function AppHeader({ subtitle, modelTag, onBuyClick, onSuggestionClick }) {
   const location = useLocation();
   return (
     <header>
@@ -106,7 +110,7 @@ function AppHeader({ subtitle, modelTag, onBuyClick }) {
           <Link to="/long-video" className={`nav-link ${location.pathname === "/long-video"  ? "active" : ""}`}><Film  size={16} />Long Video</Link>
         </nav>
         <QuotaBadge onBuyClick={onBuyClick} />
-        <UserMenu onBuyClick={onBuyClick} />
+        <UserMenu onBuyClick={onBuyClick} onSuggestionClick={onSuggestionClick} />
         {modelTag && (
           <span className="mode-tag glass-panel" style={{ padding: "0.5rem 1rem", fontSize: "0.85rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
             <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#10b981", display: "inline-block" }} />
@@ -119,7 +123,7 @@ function AppHeader({ subtitle, modelTag, onBuyClick }) {
 }
 
 // ─── Image Generator ──────────────────────────────────────────────────────────
-function ImageGenerator() {
+function ImageGenerator({ onBuyClick, onSuggestionClick }) {
   const { token, updateUser, user } = useAuth();
   const [mode,         setMode]         = useState("edit");
   const [prompt,       setPrompt]       = useState("");
@@ -253,7 +257,7 @@ function ImageGenerator() {
       {errorMessage && <div className="status-toast"><AlertCircle size={20} /><span>{errorMessage}</span></div>}
       {payModal && <PaymentModal defaultPack={payModal} onClose={() => setPayModal(null)} />}
 
-      <AppHeader subtitle="Fashion Portrait AI Studio" modelTag="Active Model: Imagen 4" onBuyClick={() => setPayModal("image_pack")} />
+      <AppHeader subtitle="Fashion Portrait AI Studio" modelTag="Active Model: Imagen 4" onBuyClick={onBuyClick || (() => setPayModal("image_pack"))} onSuggestionClick={onSuggestionClick} />
 
       <div className="workspace-grid">
         <section className="control-panel glass-panel">
@@ -381,6 +385,8 @@ const ADMIN_EMAIL_CLIENT = import.meta.env.VITE_ADMIN_EMAIL || "admin@generatekr
 function ProtectedApp() {
   const { user, loading } = useAuth();
   const location = useLocation();
+  const [payModal, setPayModal] = useState(null);
+  const [showSuggestion, setShowSuggestion] = useState(false);
 
   // Admin route — only accessible with admin JWT token
   if (location.pathname === "/admin") return <AdminPage />;
@@ -401,13 +407,25 @@ function ProtectedApp() {
   }
 
   return (
-    <Routes>
-      <Route path="/"           element={user ? <ImageGenerator /> : <HomePage />} />
-      <Route path="/auth"       element={<AuthPage />} />
-      <Route path="/studio"     element={<ImageGenerator />} />
-      <Route path="/video"      element={<VideoGenerator />} />
-      <Route path="/long-video" element={<LongVideoGenerator />} />
-    </Routes>
+    <>
+      {showSuggestion && (
+        <SuggestionForm onClose={() => setShowSuggestion(false)} />
+      )}
+      {payModal && (
+        <PaymentModal 
+          type={payModal} 
+          onClose={() => setPayModal(null)} 
+          onSuccess={() => setPayModal(null)}
+        />
+      )}
+      <Routes>
+        <Route path="/"           element={<ImageGenerator onBuyClick={() => setPayModal("image")} onSuggestionClick={() => setShowSuggestion(true)} />} />
+        <Route path="/auth"       element={<AuthPage />} />
+        <Route path="/studio"     element={<ImageGenerator onBuyClick={() => setPayModal("image")} onSuggestionClick={() => setShowSuggestion(true)} />} />
+        <Route path="/video"      element={<VideoGenerator onBuyClick={() => setPayModal("video")} onSuggestionClick={() => setShowSuggestion(true)} />} />
+        <Route path="/long-video" element={<LongVideoGenerator onBuyClick={() => setPayModal("video")} onSuggestionClick={() => setShowSuggestion(true)} />} />
+      </Routes>
+    </>
   );
 }
 

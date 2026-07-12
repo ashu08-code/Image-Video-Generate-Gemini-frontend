@@ -208,7 +208,7 @@ function VoiceToggleCard({ withVoice, voiceGender, onToggle, onGenderChange, dis
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
-export default function LongVideoGenerator() {
+export default function LongVideoGenerator({ onBuyClick, onSuggestionClick }) {
   const { token, updateUser, user } = useAuth();
   const location = useLocation();
 
@@ -427,8 +427,8 @@ export default function LongVideoGenerator() {
             <Link to="/video"      className={`nav-link ${location.pathname === "/video"      ? "active" : ""}`}><Video     size={16} />Video Generator</Link>
             <Link to="/long-video" className={`nav-link ${location.pathname === "/long-video" ? "active" : ""}`}><Film      size={16} />Long Video</Link>
           </nav>
-          <QuotaBadge onBuyClick={() => setPayModal(true)} />
-          <UserMenu   onBuyClick={() => setPayModal(true)} />
+          <QuotaBadge onBuyClick={onBuyClick || (() => setPayModal(true))} />
+          <UserMenu   onBuyClick={onBuyClick || (() => setPayModal(true))} onSuggestionClick={onSuggestionClick} />
         </div>
       </header>
 
