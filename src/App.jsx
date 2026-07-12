@@ -382,44 +382,35 @@ function ImageGenerator({ onBuyClick, onSuggestionClick }) {
 // ─── Protected wrapper ────────────────────────────────────────────────────────
 const ADMIN_EMAIL_CLIENT = import.meta.env.VITE_ADMIN_EMAIL || "admin@generatekro.ai";
 
+const PROTECTED_ROUTES = ["/studio", "/video", "/long-video"];
+
 function ProtectedApp() {
   const { user, loading } = useAuth();
   const location = useLocation();
   const [payModal, setPayModal] = useState(null);
   const [showSuggestion, setShowSuggestion] = useState(false);
 
-  // Admin route — only accessible with admin JWT token
+  // Admin route — check before loading guard so admin page handles its own auth
   if (location.pathname === "/admin") return <AdminPage />;
 
+  // Wait for auth to resolve before making any redirect decisions
   if (loading) return (
     <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
       <Sparkles size={32} style={{ color: "#8b5cf6", animation: "spin 1s linear infinite" }} />
     </div>
   );
 
-  // Public home page (when not logged in)
-  if (location.pathname === "/" && !user) return <HomePage />;
-  if (location.pathname === "/auth" && !user) return <AuthPage />;
-
-  // If not logged in, redirect to auth for studio routes
-  if (!user && (location.pathname === "/studio" || location.pathname === "/video" || location.pathname === "/long-video")) {
+  // Not logged in + trying to access protected route → show auth
+  if (!user && PROTECTED_ROUTES.includes(location.pathname)) {
     return <AuthPage />;
   }
 
   return (
     <>
-      {showSuggestion && (
-        <SuggestionForm onClose={() => setShowSuggestion(false)} />
-      )}
-      {payModal && (
-        <PaymentModal 
-          type={payModal} 
-          onClose={() => setPayModal(null)} 
-          onSuccess={() => setPayModal(null)}
-        />
-      )}
+      {showSuggestion && <SuggestionForm onClose={() => setShowSuggestion(false)} />}
+      {payModal && <PaymentModal type={payModal} onClose={() => setPayModal(null)} onSuccess={() => setPayModal(null)} />}
       <Routes>
-        <Route path="/"           element={<ImageGenerator onBuyClick={() => setPayModal("image")} onSuggestionClick={() => setShowSuggestion(true)} />} />
+        <Route path="/"           element={user ? <ImageGenerator onBuyClick={() => setPayModal("image")} onSuggestionClick={() => setShowSuggestion(true)} /> : <HomePage />} />
         <Route path="/auth"       element={<AuthPage />} />
         <Route path="/studio"     element={<ImageGenerator onBuyClick={() => setPayModal("image")} onSuggestionClick={() => setShowSuggestion(true)} />} />
         <Route path="/video"      element={<VideoGenerator onBuyClick={() => setPayModal("video")} onSuggestionClick={() => setShowSuggestion(true)} />} />
